@@ -8,7 +8,7 @@ import { isJobActive } from '@shared/jobs'
 const FINISHED_KEEP = 30
 
 interface EditorState {
-  /** Currently selected media asset id (drives the preview). */
+  /** The media asset selected in the Library. It never reaches the preview or the transport. */
   selectedId: string | null
   select: (id: string | null) => void
 
