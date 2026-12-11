@@ -18,9 +18,12 @@ import { formatDistance, sportLabel } from '@shared/workout'
 import { formatDuration } from '@/lib/format'
 import { startPointerDrag } from '@/lib/pointerDrag'
 import { audioUrl, imageUrl, proxyUrl, thumbUrl, workoutThumbUrl } from '@/ipc/client'
+import { createLogger } from '@shared/log'
 import { useHoverGuard, useHoverIntent } from '@/hooks/useHoverIntent'
 import { headerBottom, popoutPlacement } from '@/lib/popoutPlacement'
 import { DescriptionBox } from './DescriptionBox'
+
+const log = createLogger('clip-card')
 
 /** Width of the description panel beside the preview pop-out. */
 const DESC_W = 220
@@ -335,8 +338,12 @@ export function AudioThumb({ asset }: { asset: MediaAsset }): JSX.Element {
         e.stopPropagation()
         const el = audioRef.current
         if (!asset.proxyReady || !el) return
-        if (el.paused) void el.play()
-        else el.pause()
+        if (el.paused) {
+          el.play().catch((error: unknown) => {
+            // Pausing before playback has started rejects too; that is no fault.
+            if ((error as Error).name !== 'AbortError') log.warn(`previewing ${asset.fileName} failed`, error)
+          })
+        } else el.pause()
       }}
       className="flex h-full w-full items-center justify-center text-base text-sky-300"
       title={asset.proxyReady ? (playing ? 'Pause preview' : 'Play preview') : undefined}
@@ -344,7 +351,9 @@ export function AudioThumb({ asset }: { asset: MediaAsset }): JSX.Element {
       {glyph}
       <audio
         ref={audioRef}
-        src={audioUrl(asset)}
+        // No address until the proxy exists: an element that gets a 404 is dead
+        // for good, as its address doesn't change when the proxy arrives.
+        src={asset.proxyReady ? audioUrl(asset) : undefined}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onEnded={() => setPlaying(false)}
