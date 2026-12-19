@@ -255,6 +255,20 @@ export function canUnlinkItems(p: Composition, refs: TimelineItemRef[]): boolean
 }
 
 /**
+ * What the Ctrl/Cmd+L toggle does with `refs`: `'link'` whenever Link would
+ * change anything (several unlinked tiles, or a group plus tiles outside it),
+ * else `'unlink'` when the selection is linked (exactly one group, or groups
+ * Link can't merge further), else `null` (nothing to do). Built on
+ * `canLinkItems` / `canUnlinkItems`, so the key can't disagree with the
+ * toolbar's enabled buttons.
+ */
+export function linkToggleAction(p: Composition, refs: TimelineItemRef[]): 'link' | 'unlink' | null {
+  if (canLinkItems(p, refs)) return 'link'
+  if (canUnlinkItems(p, refs)) return 'unlink'
+  return null
+}
+
+/**
  * Rewrite every tile's `linkGroupId` through `next(ref, current)` — return
  * `undefined` to unlink. Returns `p` unchanged when no id moved, so callers
  * no-op for free (and can't push an empty undo step).

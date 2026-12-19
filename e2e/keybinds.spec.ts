@@ -1,6 +1,7 @@
 /**
  * Keyboard flows through the real window keydown handler (App.tsx): T adds a
- * text layer, Ctrl+Z / Ctrl+Shift+Z walk history, Delete removes the selection.
+ * text layer, Ctrl+Z / Ctrl+Shift+Z walk history, Delete removes the selection,
+ * M toggles mute, Ctrl+L toggles link.
  * DOM presence is a smoke check (the text renders in several places — stage,
  * timeline block, layers panel); the store is the ground truth for counts.
  */
@@ -48,7 +49,7 @@ test('editing shortcuts are ignored while a timeline drag is held', async ({ app
   await page.mouse.move(box.x + box.width / 2, y)
   await page.mouse.down()
   await page.mouse.move(box.x + box.width / 2 + 80, y, { steps: 4 })
-  for (const key of ['Delete', 'Control+z', 't', 's', 'n', 'm']) await page.keyboard.press(key)
+  for (const key of ['Delete', 'Control+z', 't', 's', 'n', 'm', 'Control+l']) await page.keyboard.press(key)
   const mid = await read()
   expect(mid.ids).toEqual(before.ids) // nothing deleted, undone or added
   expect(mid.past).toBe(before.past) // and no history written mid-drag
@@ -121,4 +122,102 @@ test('M toggles mute on the selection (video layer + audio clip), one undo step,
   const mid = await read()
   await page.keyboard.press('m')
   expect(await read()).toMatchObject({ layer: mid.layer, audio: mid.audio })
+})
+
+test('Ctrl+L links the selection, then unlinks it again; one undo step each, ignored while typing', async ({
+  appPage: page
+}) => {
+  await page.evaluate(() => {
+    const s = window.__reelStores.useProject.getState()
+    s.addVideoLayer('L1', 'media-v', 0, 3, false)
+    s.addAudioClip({
+      id: 'A1',
+      mediaId: 'media-a',
+      startSec: 1,
+      inSec: 0,
+      outSec: 2,
+      gainDb: 0,
+      fadeInSec: 0,
+      fadeOutSec: 0,
+      duck: false,
+      kind: 'music'
+    })
+    window.__reelStores.useUi.getState().selectItems(
+      [
+        { kind: 'layer', id: 'L1' },
+        { kind: 'audio', id: 'A1' }
+      ],
+      { kind: 'layer', id: 'L1' }
+    )
+  })
+  const read = (): Promise<{ layer?: string; audio?: string; past: number }> =>
+    page.evaluate(() => {
+      const s = window.__reelStores.useProject.getState()
+      return {
+        layer: s.project!.layers[0].linkGroupId,
+        audio: s.project!.audioClips[0].linkGroupId,
+        past: s.past.length
+      }
+    })
+  const linkBtn = page.getByRole('button', { name: '🔗 Link' })
+  const unlinkBtn = page.getByRole('button', { name: '⛓ Unlink' })
+  const audioTile = page.getByTestId('tile-audio-A1')
+
+  // Mid-drag (the two-tile selection held), Ctrl+L is ignored like every edit.
+  const box = (await page.getByTestId('tile-layer-L1').boundingBox())!
+  const y = box.y + box.height / 2
+  await page.mouse.move(box.x + box.width / 2, y)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2 + 60, y, { steps: 4 })
+  await page.keyboard.press('Control+l')
+  const midDrag = await read()
+  expect(midDrag.layer ?? midDrag.audio).toBeUndefined()
+  await page.mouse.up()
+  await page.evaluate(() =>
+    window.__reelStores.useUi.getState().selectItems(
+      [
+        { kind: 'layer', id: 'L1' },
+        { kind: 'audio', id: 'A1' }
+      ],
+      { kind: 'layer', id: 'L1' }
+    )
+  )
+
+  const before = await read()
+  expect(before.layer ?? before.audio).toBeUndefined()
+  await expect(linkBtn).toBeEnabled()
+  await expect(audioTile).not.toContainText('🔗')
+
+  // Unlinked selection → Ctrl+L links it.
+  await page.keyboard.press('Control+l')
+  const linked = await read()
+  expect(linked.layer).toBeTruthy()
+  expect(linked.audio).toBe(linked.layer)
+  expect(linked.past).toBe(before.past + 1)
+  await expect(audioTile).toContainText('🔗')
+  await expect(linkBtn).toBeDisabled()
+  await expect(unlinkBtn).toBeEnabled()
+
+  // One linked group → Ctrl+L unlinks it.
+  await page.keyboard.press('Control+l')
+  const unlinked = await read()
+  expect(unlinked.layer ?? unlinked.audio).toBeUndefined()
+  expect(unlinked.past).toBe(before.past + 2)
+  await expect(audioTile).not.toContainText('🔗')
+  await expect(unlinkBtn).toBeDisabled()
+
+  // With a field focused, Ctrl+L never touches the links. (Unlinked, the
+  // Inspector's timing fields are enabled; a linked tile's are disabled.)
+  const field = page.locator('input:visible:not([disabled]), textarea:visible:not([disabled])').first()
+  await field.focus()
+  await expect(field).toBeFocused()
+  await page.keyboard.press('Control+l')
+  expect(await read()).toEqual(unlinked)
+  await field.blur()
+
+  // Undo steps back exactly one press: linked again.
+  await page.keyboard.press('Control+z')
+  const undone = await read()
+  expect(undone.layer).toBe(linked.layer)
+  expect(undone.audio).toBe(linked.layer)
 })
