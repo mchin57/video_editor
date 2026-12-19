@@ -5,7 +5,7 @@ import type { AudioClip } from '@shared/project'
 import { effectiveOut } from '@shared/project'
 import { envelopeGainAt } from '@shared/audioEnvelope'
 import { audioHeldAt, audioPlayedSec, audioResyncSec, audioSourceAt, audioSpeed } from '@shared/audioTiming'
-import { type MediaAsset } from '@shared/media'
+import { isAudioAsset, type MediaAsset } from '@shared/media'
 import { audioUrl, videoProxyUrl } from '@/ipc/client'
 import { useMediaGain } from '@/lib/mediaGain'
 import { useClipGain } from '@/hooks/useClipGain'
@@ -121,7 +121,10 @@ export function CompAudioTrack({
       {clips.map((a) => {
         const asset = assetById.get(a.mediaId)
         if (!asset?.proxyReady) return null
-        const src = asset.probe.video ? videoProxyUrl(asset) : audioUrl(asset)
+        // By the asset's KIND, the test main's `playableProxyPath` builds by: an
+        // MP3 with embedded cover art probes a picture stream, but it is audio
+        // and only `audio.m4a` exists for it (its video proxy never does).
+        const src = isAudioAsset(asset) ? audioUrl(asset) : videoProxyUrl(asset)
         return (
           <AudioFollower
             key={a.id}
