@@ -27,7 +27,7 @@ import { useImportMedia, useLibrary } from '@/hooks/useMedia'
 import { useDragDepth } from '@/lib/dragDepth'
 import { interactionOpen } from '@/lib/interaction'
 import { refetchFresh } from '@/lib/refetchFresh'
-import { pickedFreezeIndex } from '@/lib/links'
+import { linkToggleAction, pickedFreezeIndex } from '@/lib/links'
 import { pickedKeyframeIndex } from '@/lib/markKeyframes'
 import { updateById } from '@/lib/arrays'
 import { removeMarkKeyframe } from '@shared/markAnim'
@@ -206,7 +206,7 @@ export default function App(): JSX.Element {
   }, [queryClient])
 
   // Keyboard shortcuts: space play/pause, Ctrl+Z/Y undo/redo, Del delete, S split,
-  // N snap-to-previous, T text layer, M mute/unmute.
+  // N snap-to-previous, T text layer, M mute/unmute, Ctrl+L link/unlink.
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       const mod = e.ctrlKey || e.metaKey
@@ -247,6 +247,15 @@ export default function App(): JSX.Element {
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
         e.preventDefault()
         project.redo()
+      } else if (mod && !e.shiftKey && e.key.toLowerCase() === 'l') {
+        // Link / unlink toggle: link when Link would change anything, else
+        // unlink the selection's group (`linkToggleAction`).
+        e.preventDefault()
+        const { selection } = useUi.getState()
+        const comp = getActiveComp()
+        const action = comp ? linkToggleAction(comp, selection) : null
+        if (action === 'link') project.linkItems(selection)
+        else if (action === 'unlink') project.unlinkItems(selection)
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
         // Delete the whole selection (one tile, or every tile of a link group) —
         // or, with a graphics mark or a freeze picked, just that one. A stale

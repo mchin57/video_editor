@@ -18,6 +18,7 @@ import {
   expandGroup,
   expandSelection,
   linkItems,
+  linkToggleAction,
   moveItemsBy,
   pickedFreezeIndex,
   pruneLinkGroups,
@@ -192,6 +193,29 @@ describe('link / unlink', () => {
     expect(expandGroup(p, L('L1'))).toEqual([L('L1')])
     expect(canUnlinkItems(p, [L('L1')])).toBe(false)
     expect(pruneLinkGroups(p).layers[0].linkGroupId).toBeUndefined()
+  })
+})
+
+describe('linkToggleAction (the Ctrl/Cmd+L key)', () => {
+  it('links unlinked tiles and unlinks exactly one group', () => {
+    const loose = project({ layers: [layer('L1', 0, 10)], audioClips: [audio('A1', 2, 6)] })
+    expect(linkToggleAction(loose, [L('L1'), A('A1')])).toBe('link')
+    expect(linkToggleAction(pair(), [L('L1'), A('A1')])).toBe('unlink')
+  })
+
+  it('links when Link would change anything — a group plus an outside tile joins up', () => {
+    const p = project({
+      layers: [layer('L1', 0, 10, 'g1'), layer('L2', 20, 5)],
+      audioClips: [audio('A1', 2, 6, 'g1')]
+    })
+    expect(linkToggleAction(p, [L('L1'), A('A1'), L('L2')])).toBe('link')
+  })
+
+  it('does nothing for one unlinked tile, a layout pair or an empty selection', () => {
+    const p = project({ layers: [layer('L1', 0, 10), makeLayoutLayer('LO', '2-portrait', 0)] })
+    expect(linkToggleAction(p, [L('L1')])).toBeNull()
+    expect(linkToggleAction(p, [L('L1'), L('LO')])).toBeNull()
+    expect(linkToggleAction(p, [])).toBeNull()
   })
 })
 

@@ -65,14 +65,14 @@ export function TimelineToolbar({
       </span>
       <div className="mx-1 h-4 w-px bg-white/10" />
       <ToolbarButton
-        title="Link the selected tiles so they move, split and delete together (Ctrl/Cmd-click tiles to multi-select). Layouts can't be linked."
+        title="Link the selected tiles so they move, split and delete together (Ctrl+L) — Ctrl/Cmd-click tiles to multi-select. Layouts can't be linked."
         onClick={link.run}
         disabled={!link.enabled}
       >
         🔗 Link
       </ToolbarButton>
       <ToolbarButton
-        title="Unlink the selected tiles — the whole group they belong to"
+        title="Unlink the selected tiles — the whole group they belong to (Ctrl+L on a linked selection)"
         onClick={unlink.run}
         disabled={!unlink.enabled}
       >
