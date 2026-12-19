@@ -25,7 +25,6 @@ import { placeWorkout } from '@/lib/workout'
 import { INSERT_DND_MIME, insertsOnDrop, placeAsset } from '@/lib/placeAsset'
 import { useLibrary } from '@/hooks/useMedia'
 import { activeComp, getActiveComp, useProject } from '@/state/projectStore'
-import { useEditor } from '@/state/store'
 import { usePlayback } from '@/state/playback'
 import { useUi } from '@/state/ui'
 import { layoutLanes, packRows, resizeRowH, rowCount } from '@/lib/lanes'
@@ -127,13 +126,6 @@ export function Timeline(): JSX.Element {
   const assetById = useMemo(() => new Map(assets.map((a) => [a.id, a])), [assets])
 
   const { descHover, descAsset, descHoverProps } = useTileDescriptionHover(assetById)
-
-  const selectedLibId = useEditor((s) => s.selectedId)
-  const previewAsset = layers.length === 0 && selectedLibId ? assetById.get(selectedLibId) : undefined
-  // A workout has no picture or sound to preview: selecting one must not give
-  // an empty timeline its hours-long length.
-  const previewDur = previewAsset?.proxyReady && !isWorkoutAsset(previewAsset) ? previewAsset.probe.durationSec : 0
-  const canPlay = layers.length > 0 || previewDur > 0
 
   const {
     pxPerSec,
@@ -291,8 +283,8 @@ export function Timeline(): JSX.Element {
   const onTrackDown = (e: ReactPointerEvent): void => {
     e.preventDefault()
     setPlaying(false)
-    setTime(clamp(xToSec(e.clientX), 0, Math.max(total, previewDur)))
-    startPointerDrag((ev) => setTime(clamp(xToSec(ev.clientX), 0, Math.max(total, previewDur))))
+    setTime(clamp(xToSec(e.clientX), 0, total))
+    startPointerDrag((ev) => setTime(clamp(xToSec(ev.clientX), 0, total)))
   }
 
   // Drop a library asset onto the timeline → a layer (or audio clip) at the drop.
@@ -702,8 +694,8 @@ export function Timeline(): JSX.Element {
         <TileDescription asset={descAsset} at={descHover.target} intent={descHover.intent} />
       )}
       <TimelineToolbar
-        canPlay={canPlay}
-        durationSec={Math.max(total, previewDur)}
+        canPlay={total > 0}
+        durationSec={total}
         link={{ run: linkSelected, enabled: canLink }}
         unlink={{ run: unlinkSelected, enabled: canUnlink }}
         split={{ run: splitSelected, enabled: canSplit }}

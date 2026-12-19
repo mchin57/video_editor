@@ -8,16 +8,14 @@
 import { useLayoutEffect, useMemo, useRef, useState, type JSX, type PointerEvent as ReactPointerEvent } from 'react'
 import type { CaptionSegment, Layer } from '@shared/project'
 import { audioClipEnd, effectiveCaptionStyle } from '@shared/project'
-import { assetAspect } from '@shared/media'
 import { textWrapWidth } from '@shared/textStyle'
-import { layersAtTime, makeVideoLayer, visualDuration, type ResizeHandle } from '@shared/layers'
+import { layersAtTime, visualDuration, type ResizeHandle } from '@shared/layers'
 import { kindInfo } from '@shared/layerKinds'
 import { isSimpleMotion, simpleMotion } from '@shared/motion'
 import { pointerAngleDeg, resizeRotatedBox, rotateDragDeg } from '@shared/rotation'
 import { LOGICAL } from '@/lib/coords'
 import { startDragWithUndo } from '@/lib/pointerDrag'
 import { useLibrary } from '@/hooks/useMedia'
-import { useEditor } from '@/state/store'
 import { activeComp, getActiveComp, projectFormat, useProject } from '@/state/projectStore'
 import { useUi } from '@/state/ui'
 import { usePlayback } from '@/state/playback'
@@ -50,27 +48,11 @@ export function PreviewStage(): JSX.Element {
   const captions = project?.captions
   const selectedLayerId = useUi((s) => s.selectedLayerId)
   const selectedCaptionId = useUi((s) => s.selectedCaptionId)
-  const selectedLibId = useEditor((s) => s.selectedId)
   const { data: assets = [] } = useLibrary()
   const assetById = useMemo(() => new Map(assets.map((a) => [a.id, a])), [assets])
 
   const time = usePlayback((s) => s.time)
   const playing = usePlayback((s) => s.playing)
-
-  // With an empty stack, fall back to previewing the selected library video.
-  const selectedAsset = selectedLibId ? assetById.get(selectedLibId) : undefined
-  const previewLayers: Layer[] = useMemo(() => {
-    if (layers.length) return layers
-    if (selectedAsset?.probe.video && selectedAsset.proxyReady) {
-      return [
-        makeVideoLayer('__preview__', selectedAsset.id, 0, selectedAsset.probe.durationSec, {
-          frame,
-          aspect: assetAspect(selectedAsset)
-        })
-      ]
-    }
-    return EMPTY_LAYERS
-  }, [layers, selectedAsset, frame])
 
   const audioEnd = useMemo(
     () =>
@@ -80,7 +62,7 @@ export function PreviewStage(): JSX.Element {
       ),
     [audioClips, assetById]
   )
-  const duration = Math.max(visualDuration(previewLayers), audioEnd)
+  const duration = Math.max(visualDuration(layers), audioEnd)
   usePlaybackClock(duration)
 
   const stageRef = useRef<HTMLDivElement>(null)
@@ -223,9 +205,9 @@ export function PreviewStage(): JSX.Element {
     )
   }
 
-  const activeLayers = layersAtTime(previewLayers, time).filter((l) => !l.hidden)
+  const activeLayers = layersAtTime(layers, time).filter((l) => !l.hidden)
   // Dip plates (transitions): drawn just under the layer they belong beneath.
-  const plates = useMemo(() => transitionPlates(previewLayers), [previewLayers])
+  const plates = useMemo(() => transitionPlates(layers), [layers])
   const selectedLayer = activeLayers.find((l) => l.id === selectedLayerId) ?? null
 
   // Measure the selected layer's box for the resize handles. Re-runs whenever the
@@ -261,7 +243,7 @@ export function PreviewStage(): JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedLayer, selectedLayer?.keyframes?.length ? time : 0, frame, handleCaption?.id, handleCaptionStyle])
 
-  const hasContent = previewLayers.length > 0
+  const hasContent = layers.length > 0
 
   // A press on empty stage (the frame outside the canvas, or the canvas itself)
   // clears the layer selection.
@@ -292,7 +274,7 @@ export function PreviewStage(): JSX.Element {
 
             {/* The composited layer stack, back (index 0) → front. */}
             {activeLayers.map((rawLayer, i) => [
-              ...dipPlatesUnder(plates, previewLayers, rawLayer.id, time, 10 + i, assetById),
+              ...dipPlatesUnder(plates, layers, rawLayer.id, time, 10 + i, assetById),
               <StackLayer
                 key={rawLayer.id}
                 rawLayer={rawLayer}

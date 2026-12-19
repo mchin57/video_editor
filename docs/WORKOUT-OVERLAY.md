@@ -26,7 +26,7 @@ Issues #186 (workout data overlays) and #187 (route map). Built in three steps:
   short (a flat battery mid-ride) imports with the samples before the damage.
 - **Relink** never swaps a workout for footage or the other way round, even with "Update path
   anyway": the timeline holds the clip as one or the other.
-- Selecting a workout in the library doesn't give an empty timeline its length.
+- Selecting a workout in the library doesn't give an empty timeline its length (no library clip does).
 - Durations of an hour or more now read `h:mm:ss` everywhere `formatDuration` is used (they
   read `118:17` before).
 
