@@ -571,6 +571,17 @@ anything ffmpeg writes straight to its final name is a trap:
   `attached_pic` disposition is carried to the output, and the mp4 muxer
   refuses it ("Could not find tag for codec h264 in stream #0"). Adding
   `-disposition:v:0 0` makes the same encode succeed, with one frame. Not fixed.
+- **An `.mp3` with cover art keeps a picture in its probe** (verified ffmpeg
+  8.1.1, 2026-12-18). A 2 s sine muxed with a PNG as `attached_pic` probes
+  `mp3` audio plus `codec_type=video`, `codec_name=png`, `pix_fmt=rgba`
+  (`attached_pic=1`), duration 2.0 — so `probe.video` is set, `hasAlpha: true`
+  for an RGBA cover. The extension keeps its kind `audio`, so main builds only
+  `audio.m4a`. Anything choosing a proxy must go by the asset's kind
+  (`isAudioAsset`), never by `probe.video`: the preview's audio follower did,
+  asked for a `proxy.webm` that never exists, and played silence. (To make
+  such a file, encode the PNG first and mux it as a second input: a lavfi
+  colour source with `-frames:v 1` in the same command ends the output after
+  one audio frame.)
 
 ## Stills with a video extension (verified ffmpeg 8.1.1, 2026-10-16)
 
