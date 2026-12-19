@@ -362,3 +362,45 @@ test("the Library's right-click copies a clip in; rename and delete; Templates m
   await page.getByTestId('insert-template').click()
   await expect(page.getByTestId('templates-dialog')).toBeVisible()
 })
+
+// Regression: an inserted sound's card mounts before the project's copy has its
+// audio proxy (Insert never waits for it). The card's <audio> used to take its
+// address right then, got a 404, and never loaded again once the proxy was
+// there: ▶ did nothing and play() rejected unhandled with "NotSupportedError:
+// The element has no supported sources".
+test('an inserted shared sound plays from its library card once its preview is built', async ({
+  appPage: page,
+  electronApp,
+  scratchDir
+}) => {
+  const src = join(scratchDir, 'Bed.wav')
+  ff('-f', 'lavfi', '-i', 'sine=frequency=440:duration=20', src)
+  await openShared(page, 'sound')
+  await stubOpen(electronApp, [src])
+  await page.getByTestId('shared-add').click()
+  await expect(page.getByTestId('shared-note')).toHaveText('Added “Bed”.')
+  const [id] = await sharedIds(page)
+
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(`${e.name}: ${e.message}`))
+  await page.getByTestId(`shared-insert-${id}`).click()
+  await expect(page.getByTestId('shared-dialog')).toHaveCount(0)
+
+  // Its timeline tile draws the waveform.
+  const [clip] = (await project(page)).audioClips
+  await expect
+    .poll(() =>
+      page.locator(`[data-testid="tile-audio-${clip.id}"] img`).evaluate((i: HTMLImageElement) => i.naturalWidth)
+    )
+    .toBeGreaterThan(0)
+
+  await page.getByTitle('Play preview').click({ timeout: 30_000 }) // the title appears when the proxy is ready
+  const pause = page.getByTitle('Pause preview')
+  await expect(pause).toBeVisible()
+  await expect
+    .poll(() => pause.locator('audio').evaluate((a: HTMLAudioElement) => a.currentTime), { timeout: 10_000 })
+    .toBeGreaterThan(0)
+  await pause.click()
+  await expect(page.getByTitle('Play preview')).toBeVisible()
+  expect(errors).toEqual([])
+})

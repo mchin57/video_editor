@@ -100,3 +100,31 @@ describe('a workout card', () => {
     expect(host.textContent).not.toContain('no video')
   })
 })
+
+describe('a sound card', () => {
+  it('gives its player no address until the proxy exists', () => {
+    // A sound inserted from the shared library: its card is drawn before its
+    // proxy is built. Loading then is a 404, and the address never changes, so
+    // the player stayed dead ("The element has no supported sources").
+    const sound = (proxyReady: boolean): MediaAsset => ({
+      ...jpeg(),
+      id: 'cccccccccccc',
+      fileName: 'Whoosh.mp3',
+      probe: {
+        durationSec: 1,
+        container: 'mp3',
+        video: null,
+        audio: { codec: 'mp3', channels: 2, sampleRate: 44100 }
+      } as MediaAsset['probe'],
+      kind: 'audio',
+      proxyReady
+    })
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    root = createRoot(host)
+    act(() => root!.render(<ClipCard asset={sound(false)} />))
+    expect(host.querySelector('audio')!.hasAttribute('src')).toBe(false)
+    act(() => root!.render(<ClipCard asset={sound(true)} />))
+    expect(host.querySelector('audio')!.getAttribute('src')).toBe('reelmedia://cccccccccccc/audio.m4a?v=r1')
+  })
+})

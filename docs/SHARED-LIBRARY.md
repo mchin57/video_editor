@@ -69,7 +69,9 @@ template gallery's preview component.
 
 Previews (pictures, thumbnails, the play button on a sound) are served by the
 `reelmedia://shared/<id>/<file>` protocol host, which reads the shared folder rather than
-the open project (e2e checks a picture preview decodes; sound playback is not tested).
+the open project (e2e checks a picture preview decodes; the play button on a sound in this
+dialog is not tested). An inserted sound's Library card plays once its proxy is built
+(`e2e/sharedLibrary.spec.ts`).
 
 ## LUTs
 
